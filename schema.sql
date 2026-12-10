@@ -16,10 +16,7 @@ CREATE TABLE IF NOT EXISTS daily_active (
   day TEXT, install_id TEXT, PRIMARY KEY(day, install_id)
 );
 CREATE INDEX IF NOT EXISTS daily_active_install ON daily_active(install_id, day);
-
-CREATE TABLE IF NOT EXISTS config (
-  key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT NOT NULL
-);
+-- 配置不再入库：唯一来源是 src/config.ts。
 
 CREATE INDEX IF NOT EXISTS installs_geo ON installs(country, region, city);
 CREATE INDEX IF NOT EXISTS installs_last_seen ON installs(last_seen);

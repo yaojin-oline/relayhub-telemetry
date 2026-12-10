@@ -1,5 +1,6 @@
 import {adapters, features, geoOf, validBeat} from './validate';
 import {zhCity, zhRegion} from './geo-zh';
+import {CONFIG} from './config';
 import dashboard from '../public/index.html';
 
 export interface Env {
@@ -63,12 +64,9 @@ async function beat(request: Request, env: Env): Promise<Response> {
   return new Response(null, {status:204});
 }
 
-const defaults = {latest_version:'1.0.0',min_version:'1.0.0',update_url:'',telemetry_interval_hours:6,domain_rules_version:1,domain_rules:{},notice:null};
-async function config(env: Env): Promise<Response> {
-  const result = await env.DB.prepare('SELECT key,value FROM config').all<{key:string;value:string}>();
-  const out: Record<string, unknown> = {...defaults};
-  for (const row of result.results) if (Object.hasOwn(defaults,row.key)) out[row.key] = JSON.parse(row.value);
-  return Response.json(out, {headers:{'Cache-Control':'max-age=300'}});
+/** 配置全部来自 src/config.ts：没有后台、没有 D1 覆盖，改配置就是改源码。 */
+function config(): Response {
+  return Response.json(CONFIG, {headers:{'Cache-Control':'max-age=300'}});
 }
 
 async function statsPayload(env: Env): Promise<Record<string, unknown>> {
@@ -115,7 +113,7 @@ export default {
     try {
       const path = new URL(request.url).pathname;
       if (path === '/v1/beat' && request.method === 'POST') return await beat(request,env);
-      if (path === '/v1/config' && request.method === 'GET') return await config(env);
+      if (path === '/v1/config' && request.method === 'GET') return config();
       if (path === '/v1/public/stats') {
         if (request.method === 'OPTIONS') return new Response(null, {status:204, headers:PUBLIC_HEADERS});
         if (request.method === 'GET') return Response.json(await statsPayload(env), {headers:PUBLIC_HEADERS});
