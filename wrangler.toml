@@ -1,0 +1,20 @@
+name = "relayhub-telemetry"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "relayhub-telemetry"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[unsafe.bindings]]
+name = "BEAT_LIMITER"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+# ADMIN_KEY is a secret, never a plaintext [vars] value:
+# npx wrangler secret put ADMIN_KEY
+# Disable Workers observability/request logs; never log request bodies or IPs.
+[observability]
+enabled = false

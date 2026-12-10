@@ -1,0 +1,17 @@
+{
+  "name": "relayhub-telemetry",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "tsx --test src/index.test.ts",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "typescript": "^5.7.3",
+    "wrangler": "^3.114.17",
+    "tsx": "^4.20.0",
+    "@types/node": "^22.10.0"
+  }
+}
