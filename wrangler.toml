@@ -5,7 +5,7 @@ compatibility_date = "2024-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "relayhub-telemetry"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "3c8aafdc-53d4-4da2-bf84-68a500ae3349"
 
 [[unsafe.bindings]]
 name = "BEAT_LIMITER"

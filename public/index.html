@@ -1,0 +1,2353 @@
+<!doctype html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#09090B">
+  <title>联枢 · RelayHub 生态遥测态势大屏</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090B'/%3E%3Cg transform='rotate(-15 32 32)'%3E%3Cpath d='M 32 10 A 22 22 0 0 1 53.78 28.92 A 5.5 5.5 0 0 1 43.00 30.46 A 11 11 0 0 0 32 21 A 5.5 5.5 0 0 1 32 10 Z' fill='%2360A5FA'/%3E%3C/g%3E%3Cg transform='rotate(105 32 32)'%3E%3Cpath d='M 32 10 A 22 22 0 0 1 53.78 28.92 A 5.5 5.5 0 0 1 43.00 30.46 A 11 11 0 0 0 32 21 A 5.5 5.5 0 0 1 32 10 Z' fill='%23F4F4F5'/%3E%3C/g%3E%3Cg transform='rotate(225 32 32)'%3E%3Cpath d='M 32 10 A 22 22 0 0 1 53.78 28.92 A 5.5 5.5 0 0 1 43.00 30.46 A 11 11 0 0 0 32 21 A 5.5 5.5 0 0 1 32 10 Z' fill='%2371717A'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='4' fill='%23F4F4F5'/%3E%3C/svg%3E">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <style>
+    /* =========================================================================
+       LianShu (联枢) Design System — Zinc + Precision Blue (Telemetry Showcase)
+       ========================================================================= */
+    :root {
+      --bg: #fafafa;
+      --bg-grid: rgba(24, 24, 27, 0.04);
+      --bg-glow: rgba(37, 99, 235, 0.09);
+      --panel: rgba(255, 255, 255, 0.88);
+      --panel-solid: #ffffff;
+      --panel-2: #f4f4f5;
+      --panel-3: #e4e4e7;
+      --surface-hover: rgba(24, 24, 27, 0.045);
+      --line: rgba(228, 228, 231, 0.9);
+      --line-subtle: rgba(228, 228, 231, 0.65);
+      --line-strong: #d4d4d8;
+      --text: #18181b;
+      --muted: #52525b;
+      --muted-2: #71717a;
+      --accent: #2563eb;
+      --accent-2: #3b82f6;
+      --accent-fill: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.09);
+      --accent-border: rgba(37, 99, 235, 0.24);
+      --ok: #059669;
+      --ok-soft: rgba(5, 150, 105, 0.1);
+      --ok-border: rgba(5, 150, 105, 0.24);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.1);
+      --warn-border: rgba(217, 119, 6, 0.24);
+      --danger: #e11d48;
+      --danger-soft: rgba(225, 29, 72, 0.08);
+      --map-land: #e4e4e7;
+      --map-stroke: #d4d4d8;
+      --map-ocean: #f4f4f5;
+      --shadow: 0 12px 32px -12px rgba(24, 24, 27, 0.1);
+      --card-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font: 'Inter', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.dark {
+      --bg: #09090b;
+      --bg-grid: rgba(255, 255, 255, 0.028);
+      --bg-glow: rgba(96, 165, 250, 0.12);
+      --panel: rgba(17, 17, 19, 0.84);
+      --panel-solid: #111113;
+      --panel-2: #18181b;
+      --panel-3: #27272a;
+      --surface-hover: rgba(255, 255, 255, 0.05);
+      --line: rgba(39, 39, 42, 0.88);
+      --line-subtle: rgba(39, 39, 42, 0.58);
+      --line-strong: #3f3f46;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --muted-2: #71717a;
+      --accent: #60a5fa;
+      --accent-2: #3b82f6;
+      --accent-fill: #2563eb;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-border: rgba(96, 165, 250, 0.32);
+      --ok: #34d399;
+      --ok-soft: rgba(16, 185, 129, 0.12);
+      --ok-border: rgba(52, 211, 153, 0.28);
+      --warn: #fbbf24;
+      --warn-soft: rgba(245, 158, 11, 0.12);
+      --warn-border: rgba(251, 191, 36, 0.28);
+      --danger: #fb7185;
+      --danger-soft: rgba(244, 63, 94, 0.12);
+      --map-land: #1c1c22;
+      --map-stroke: #3b3b46;
+      --map-ocean: #0b0b0e;
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      --card-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 28px -12px rgba(0, 0, 0, 0.5);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      transition: background-color 220ms ease, color 220ms ease;
+    }
+
+    /* Ambient Precision Grid & Top Halo */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(ellipse 68% 42% at 50% -10%, var(--bg-glow), transparent 70%),
+        linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px);
+      background-size: 100% 100%, 44px 44px, 44px 44px;
+    }
+
+    .mono, .num {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Main Container */
+    .shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 18px 24px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* Top Header Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 12px 18px;
+      border-radius: var(--radius);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: var(--card-shadow);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .brand-logo svg {
+      width: 28px;
+      height: 28px;
+      transition: transform 650ms var(--ease);
+    }
+
+    .brand:hover .brand-logo svg {
+      transform: rotate(120deg);
+    }
+
+    .brand-rotor {
+      transform-origin: 32px 32px;
+      animation: slowSpin 36s linear infinite;
+    }
+
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      color: var(--muted-2);
+      margin-top: 2px;
+      text-transform: uppercase;
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid var(--ok-border);
+    }
+
+    .live-pill.demo {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      position: relative;
+    }
+
+    .live-dot::after {
+      content: "";
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      border: 1.5px solid currentColor;
+      animation: pulseRing 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.7); opacity: 0.85; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .clock-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 12px;
+      height: 34px;
+      border-radius: var(--radius-sm);
+      background: var(--panel-2);
+      border: 1px solid var(--line-subtle);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .clock-chip strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 150ms var(--ease), background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    }
+
+    .btn:hover {
+      background: var(--panel-3);
+      border-color: var(--line-strong);
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn.accent {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .btn.accent:hover {
+      background: rgba(59, 130, 246, 0.22);
+    }
+
+    .btn.primary {
+      background: var(--accent-fill);
+      border-color: var(--accent-fill);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .btn.primary:hover {
+      background: var(--accent-2);
+    }
+
+    .btn.icon {
+      width: 34px;
+      padding: 0;
+    }
+
+    .btn svg {
+      width: 15px;
+      height: 15px;
+      flex: 0 0 auto;
+    }
+
+    .spin {
+      animation: spinOnce 700ms var(--ease);
+    }
+
+    @keyframes spinOnce {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--card-shadow);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      position: relative;
+      overflow: hidden;
+      transition: border-color 200ms ease, transform 200ms var(--ease);
+    }
+
+    .card:hover {
+      border-color: var(--line-strong);
+    }
+
+    .kpi-card {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 132px;
+    }
+
+    .kpi-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 20px;
+      right: 20px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent-border), transparent);
+      opacity: 0.7;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .kpi-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .kpi-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      background: var(--accent-soft);
+      color: var(--accent);
+      flex: 0 0 auto;
+    }
+
+    .kpi-icon.ok { background: var(--ok-soft); color: var(--ok); }
+    .kpi-icon.warn { background: var(--warn-soft); color: var(--warn); }
+
+    .kpi-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      color: var(--ok);
+      border: 1px solid var(--ok-border);
+    }
+
+    .kpi-badge.blue {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 32px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin: 12px 0 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted-2);
+      flex-wrap: wrap;
+    }
+
+    .kpi-pills {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+
+    .kpi-pills span strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    /* Main Visual Row: Geo Map + Right Stack */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px 12px;
+      flex-wrap: wrap;
+    }
+
+    .card-title-group h2 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-title-group p {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--muted-2);
+    }
+
+    .seg-control {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--line-subtle);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+
+    .seg-btn:hover { color: var(--text); }
+    .seg-btn.active {
+      background: var(--panel-solid);
+      color: var(--accent);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+    }
+
+    /* Map Stage */
+    .map-card {
+      display: flex;
+      flex-direction: column;
+      min-height: 460px;
+    }
+
+    .map-stage {
+      position: relative;
+      flex: 1;
+      min-height: 380px;
+      margin: 0 16px 16px;
+      border-radius: 12px;
+      background: var(--map-ocean);
+      border: 1px solid var(--line-subtle);
+      overflow: hidden;
+    }
+
+    .map-stage svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .map-overlay-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      display: flex;
+      gap: 8px;
+      pointer-events: none;
+      flex-wrap: wrap;
+    }
+
+    .map-stat-pill {
+      padding: 6px 11px;
+      border-radius: 9px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(10px);
+      font-size: 11.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .map-stat-pill strong {
+      color: var(--text);
+      font-family: var(--mono);
+      font-weight: 600;
+    }
+
+    .map-overlay-bottom {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      max-width: calc(100% - 24px);
+    }
+
+    .city-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(10px);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: border-color 150ms ease, transform 150ms var(--ease);
+    }
+
+    .city-chip:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .city-chip .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .city-chip .cnt {
+      font-family: var(--mono);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .map-tooltip {
+      position: absolute;
+      pointer-events: none;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--panel-solid);
+      border: 1px solid var(--line-strong);
+      box-shadow: var(--shadow);
+      font-size: 12px;
+      opacity: 0;
+      transform: translate(-50%, -115%);
+      transition: opacity 120ms ease;
+      z-index: 10;
+      white-space: nowrap;
+    }
+
+    .map-tooltip.show { opacity: 1; }
+    .map-tooltip .tt-title { font-weight: 600; color: var(--text); }
+    .map-tooltip .tt-sub { font-family: var(--mono); font-size: 11px; color: var(--accent); margin-top: 2px; }
+
+    /* Right Column Stack */
+    .right-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 215px;
+      padding: 4px 16px 14px;
+    }
+
+    .adapter-body {
+      padding: 4px 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .adapter-stacked-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+      display: flex;
+      gap: 2px;
+    }
+
+    .adapter-seg {
+      height: 100%;
+      transition: width 600ms var(--ease);
+    }
+
+    .adapter-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .adapter-item {
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: var(--panel-2);
+      border: 1px solid var(--line-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .adapter-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .adapter-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 3px;
+      flex: 0 0 auto;
+    }
+
+    .adapter-name {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .adapter-val {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .adapter-pct {
+      display: block;
+      font-size: 10.5px;
+      color: var(--muted-2);
+      font-weight: 400;
+    }
+
+    /* Bottom 3-Column Row */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    /* Feature Radial Gauges */
+    .feature-grid {
+      padding: 6px 20px 20px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .feature-tile {
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--panel-2);
+      border: 1px solid var(--line-subtle);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: border-color 150ms ease;
+    }
+
+    .feature-tile:hover {
+      border-color: var(--accent-border);
+    }
+
+    .ring-wrap {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      flex: 0 0 auto;
+    }
+
+    .ring-wrap svg {
+      width: 54px;
+      height: 54px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: var(--panel-3);
+      stroke-width: 5;
+    }
+
+    .ring-fg {
+      fill: none;
+      stroke-width: 5;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 800ms var(--ease);
+    }
+
+    .ring-num {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .feature-meta {
+      min-width: 0;
+    }
+
+    .feature-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .feature-desc {
+      font-size: 11px;
+      color: var(--muted-2);
+      margin-top: 2px;
+    }
+
+    /* Rank Lists (Exact RelayHub Style) */
+    .rank-body {
+      padding: 4px 20px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      max-height: 252px;
+      overflow-y: auto;
+    }
+
+    .rank-row {
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .rank-idx {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted-2);
+      text-align: center;
+    }
+
+    .rank-idx.top { color: var(--accent); }
+
+    .rank-main { min-width: 0; }
+
+    .rank-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+
+    .rank-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+
+    .rank-tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted-2);
+      flex: 0 0 auto;
+    }
+
+    .rank-bar {
+      height: 5px;
+      margin-top: 5px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+    }
+
+    .rank-bar i {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent-fill), var(--accent));
+      transition: width 600ms var(--ease);
+    }
+
+    .rank-bar.ok i {
+      background: linear-gradient(90deg, #059669, #34d399);
+    }
+
+    .rank-val {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: right;
+      min-width: 44px;
+    }
+
+    /* Footer */
+    .footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 6px;
+      font-size: 11.5px;
+      color: var(--muted-2);
+      flex-wrap: wrap;
+    }
+
+    .footer a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+
+    .footer a:hover { color: var(--accent); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(0, 0, 0, 0.68);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel-solid);
+      border: 1px solid var(--line-strong);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .modal-head h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .modal-body {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .field input, .field textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line-strong);
+      background: var(--panel-2);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .field input:focus, .field textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .field textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    .field-hint {
+      font-size: 11.5px;
+      color: var(--muted-2);
+      margin-top: 5px;
+    }
+
+    .modal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 14px 20px;
+      border-top: 1px solid var(--line);
+      background: var(--panel-2);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 200;
+      padding: 10px 14px;
+      border-radius: 11px;
+      background: var(--panel-solid);
+      border: 1px solid var(--line-strong);
+      box-shadow: var(--shadow);
+      font-size: 12.5px;
+      color: var(--text);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 200ms ease, transform 200ms var(--ease);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Pulse Beacon Animation for SVG Map */
+    @keyframes beaconPulse {
+      0% { r: 4; opacity: 0.85; }
+      100% { r: 19; opacity: 0; }
+    }
+
+    .beacon-ring {
+      animation: beaconPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 99px; }
+
+    /* Responsive */
+    @media (max-width: 1180px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .main-grid { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 720px) {
+      .shell { padding: 12px 14px 22px; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .clock-chip { display: none; }
+      .kpi-value { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+            <g class="brand-rotor">
+              <g transform="rotate(-15 32 32)"><path d="M 32 10 A 22 22 0 0 1 53.78 28.92 A 5.5 5.5 0 0 1 43.00 30.46 A 11 11 0 0 0 32 21 A 5.5 5.5 0 0 1 32 10 Z" fill="#60A5FA"/></g>
+              <g transform="rotate(105 32 32)"><path d="M 32 10 A 22 22 0 0 1 53.78 28.92 A 5.5 5.5 0 0 1 43.00 30.46 A 11 11 0 0 0 32 21 A 5.5 5.5 0 0 1 32 10 Z" fill="currentColor"/></g>
+              <g transform="rotate(225 32 32)"><path d="M 32 10 A 22 22 0 0 1 53.78 28.92 A 5.5 5.5 0 0 1 43.00 30.46 A 11 11 0 0 0 32 21 A 5.5 5.5 0 0 1 32 10 Z" fill="#71717A"/></g>
+            </g>
+            <circle cx="32" cy="32" r="4" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1 class="brand-title">联枢 · RelayHub 生态遥测</h1>
+            <span class="live-pill demo" id="statusPill">
+              <span class="live-dot"></span>
+              <span id="statusText">演示数据</span>
+            </span>
+          </div>
+          <div class="brand-sub">LIANSHU · GLOBAL TELEMETRY COMMAND</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <div class="clock-chip" title="数据更新与当前时间">
+          <span id="liveClock">--:--:--</span>
+          <span>·</span>
+          <span>更新于 <strong id="updatedAtLabel">刚刚</strong></span>
+        </div>
+        <button type="button" class="btn accent" id="sourceBtn" title="配置公共 API 或导入 JSON 快照">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+          <span>数据源</span>
+        </button>
+        <button type="button" class="btn" id="refreshBtn" title="立即刷新数据">
+          <svg id="refreshIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 10-2.34 5.66"/><path d="M20 4v7h-7"/></svg>
+          <span>刷新</span>
+        </button>
+        <button type="button" class="btn icon" id="fullscreenBtn" title="全屏大屏展示" aria-label="全屏大屏展示">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
+        </button>
+        <button type="button" class="btn icon" id="themeBtn" title="切换明暗主题" aria-label="切换明暗主题">
+          <svg id="themeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 4 Hero KPI Cards -->
+    <section class="kpi-grid" aria-label="核心运行指标">
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-label">
+            <span class="kpi-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8m-4-4v4"/></svg></span>
+            <span>累计装机实例</span>
+          </div>
+          <span class="kpi-badge blue" id="kpiMauRatio">MAU --%</span>
+        </div>
+        <div class="kpi-value" id="kpiTotalInstalls">0</div>
+        <div class="kpi-sub">
+          <span>独立匿名安装节点</span>
+          <span class="mono" id="kpiGeoCount">覆盖 -- 个地区</span>
+        </div>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-label">
+            <span class="kpi-icon ok"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+            <span>今日活跃 (DAU)</span>
+          </div>
+          <span class="kpi-badge" id="kpiStickiness">粘性 --%</span>
+        </div>
+        <div class="kpi-value" id="kpiDau">0</div>
+        <div class="kpi-sub">
+          <div class="kpi-pills">
+            <span>WAU <strong id="kpiWau">0</strong></span>
+            <span>MAU <strong id="kpiMau">0</strong></span>
+          </div>
+          <span class="mono">UTC 日历口径</span>
+        </div>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-label">
+            <span class="kpi-icon"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 010 18M12 3a15 15 0 000 18"/></svg></span>
+            <span>托管中转站总数</span>
+          </div>
+          <span class="kpi-badge" id="kpiHealthBadge">健康 --%</span>
+        </div>
+        <div class="kpi-value" id="kpiSitesTotal">0</div>
+        <div class="kpi-sub">
+          <span id="kpiAvgSites">人均管理 -- 个站点</span>
+          <span class="mono" id="kpiSiteErr">异常 --</span>
+        </div>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <div class="kpi-label">
+            <span class="kpi-icon warn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+            <span id="kpiFourthLabel">累计遥测心跳</span>
+          </div>
+          <span class="kpi-badge blue" id="kpiTopVersion">主流 v--</span>
+        </div>
+        <div class="kpi-value" id="kpiFourthValue">0</div>
+        <div class="kpi-sub">
+          <span id="kpiFourthSub">边缘节点实时汇聚</span>
+          <span class="mono" id="kpiTopOs">--</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Main Visual Row: Geo Map + Trend & Adapters -->
+    <section class="main-grid">
+      <!-- Left: Interactive Vector Geo Map -->
+      <article class="card map-card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2>全球节点分布态势</h2>
+            <p>基于 Cloudflare 边缘网络匿名汇聚 · 实时热力信标</p>
+          </div>
+          <div class="seg-control" role="tablist" aria-label="地图视角切换">
+            <button type="button" class="seg-btn active" data-map-view="apac">亚太聚焦</button>
+            <button type="button" class="seg-btn" data-map-view="world">全球视角</button>
+          </div>
+        </div>
+        <div class="map-stage" id="mapStage">
+          <svg id="geoMapSvg" aria-label="全球活跃节点地图"></svg>
+          <div class="map-overlay-top">
+            <div class="map-stat-pill">活跃国家/地区 <strong id="mapCountryCount">--</strong></div>
+            <div class="map-stat-pill">标注城市节点 <strong id="mapCityCount">--</strong></div>
+          </div>
+          <div class="map-overlay-bottom" id="mapTopCities"></div>
+          <div class="map-tooltip" id="mapTooltip">
+            <div class="tt-title" id="ttTitle">--</div>
+            <div class="tt-sub" id="ttSub">--</div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Right Stack: 30D Trend + Adapter Ecosystem -->
+      <div class="right-stack">
+        <article class="card">
+          <div class="card-head">
+            <div class="card-title-group">
+              <h2>活跃趋势监测</h2>
+              <p id="trendSubtitle">近 30 日 DAU 与新增装机波动</p>
+            </div>
+            <div class="seg-control" role="tablist" aria-label="趋势指标切换">
+              <button type="button" class="seg-btn active" data-trend="dau">日活 DAU</button>
+              <button type="button" class="seg-btn" data-trend="new">每日新增</button>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div class="card-title-group">
+              <h2>中转站协议生态</h2>
+              <p>各中转站适配器接入站点规模占比</p>
+            </div>
+            <span class="mono" style="font-size:11.5px;color:var(--muted-2);" id="adapterTotalLabel">-- 站点</span>
+          </div>
+          <div class="adapter-body">
+            <div class="adapter-stacked-bar" id="adapterStackedBar"></div>
+            <div class="adapter-grid" id="adapterGrid"></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Bottom 3-Column Analytics Row -->
+    <section class="bottom-grid">
+      <!-- Features Adoption -->
+      <article class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2>核心特性启用率</h2>
+            <p>客户端自动化与增强能力渗透情况</p>
+          </div>
+        </div>
+        <div class="feature-grid" id="featureGrid"></div>
+      </article>
+
+      <!-- Version / OS / Retention Switchable -->
+      <article class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2 id="distTitle">版本分布</h2>
+            <p id="distSub">各客户端版本在线占比</p>
+          </div>
+          <div class="seg-control" role="tablist" aria-label="分布维度切换">
+            <button type="button" class="seg-btn active" data-dist="version">版本</button>
+            <button type="button" class="seg-btn" data-dist="os">平台</button>
+            <button type="button" class="seg-btn" data-dist="retention">留存</button>
+          </div>
+        </div>
+        <div class="rank-body" id="distList"></div>
+      </article>
+
+      <!-- Geo Top / ISP Top Switchable -->
+      <article class="card">
+        <div class="card-head">
+          <div class="card-title-group">
+            <h2 id="geoListTitle">活跃地域 TOP 榜</h2>
+            <p id="geoListSub">按城市与省区统计安装分布</p>
+          </div>
+          <div class="seg-control" role="tablist" aria-label="地域榜单切换">
+            <button type="button" class="seg-btn active" data-geo-tab="city">地域</button>
+            <button type="button" class="seg-btn" data-geo-tab="isp">运营商</button>
+          </div>
+        </div>
+        <div class="rank-body" id="geoRankList"></div>
+      </article>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span>联枢 · RelayHub Telemetry Showcase — 仅展示聚合统计数据，不含任何个人隐私或 IP 明文</span>
+      <span class="mono" id="endpointFooter">Endpoint: /v1/public/stats (No Auth)</span>
+    </footer>
+  </div>
+
+  <!-- Data Source / JSON Import Modal -->
+  <div class="modal-backdrop" id="sourceModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">数据源配置（无需认证 Token）</h3>
+        <button type="button" class="btn icon" id="closeModalBtn" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="apiUrlInput">公开统计接口地址（GET /v1/public/stats）</label>
+          <input id="apiUrlInput" type="url" placeholder="https://telemetry.your-domain.com/v1/public/stats">
+          <div class="field-hint">部署到 Cloudflare Workers 同域时留空即自动请求 <code>/v1/public/stats</code>；跨域部署请填写完整 HTTPS URL 并确保后端已开启 CORS。</div>
+        </div>
+        <div class="field">
+          <label for="jsonImportInput">或直接粘贴后端 JSON 快照预览（兼容现有 /v1/stats 格式）</label>
+          <textarea id="jsonImportInput" placeholder='{"total_installs": 1280, "dau": 420, ...}'></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="useDemoBtn">恢复演示数据</button>
+        <button type="button" class="btn accent" id="applyJsonBtn">应用 JSON 快照</button>
+        <button type="button" class="btn primary" id="saveApiBtn">连接接口</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================================
+         1. Demo Telemetry Dataset (Matches relayhub-telemetry /v1/stats + extensions)
+         ========================================================================= */
+      function buildDemoData() {
+        var today = new Date();
+        var trend = [];
+        var baseDau = 468;
+        for (var i = 29; i >= 0; i--) {
+          var d = new Date(today.getTime() - i * 86400000);
+          var iso = d.toISOString().slice(0, 10);
+          var wave = Math.sin(i * 0.45) * 34 + (29 - i) * 7.8;
+          var weekendDip = (d.getUTCDay() === 0 || d.getUTCDay() === 6) ? -28 : 16;
+          var dauVal = Math.max(120, Math.round(baseDau + wave + weekendDip));
+          var newVal = Math.max(18, Math.round(42 + (29 - i) * 1.45 + Math.cos(i * 0.6) * 11));
+          trend.push({ day: iso, dau: dauVal, new_installs: newVal });
+        }
+
+        return {
+          total_installs: 3842,
+          site_total_sum: 21694,
+          site_ok_sum: 21128,
+          site_err_sum: 566,
+          total_beats: 486210,
+          dau: trend[trend.length - 1].dau,
+          wau: 1924,
+          mau: 3186,
+          version_dist: {
+            '1.4.2': 1684,
+            '1.4.1': 842,
+            '1.4.0': 596,
+            '1.3.5': 438,
+            '1.3.2': 194,
+            '1.2.9': 88
+          },
+          os_dist: {
+            windows: 2418,
+            darwin: 946,
+            linux: 478
+          },
+          arch_dist: {
+            amd64: 2964,
+            arm64: 878
+          },
+          adapters_sum: {
+            'new-api': 12840,
+            'sub2api': 5218,
+            'one-api': 3194,
+            'unknown': 442
+          },
+          features_rate: {
+            auto_checkin: 0.784,
+            notification: 0.642,
+            cfsolve: 0.528,
+            proxy: 0.396
+          },
+          uptime_dist: {
+            '>30': 1420,
+            '8-30': 1186,
+            '1-7': 842,
+            '<1': 394
+          },
+          sync_ok_dist: {
+            '90-100': 3318,
+            '50-90': 412,
+            '<50': 112
+          },
+          geo_dist: [
+            { country: 'CN', region: 'Guangdong', region_code: 'GD', region_zh: '广东', city: 'Shenzhen', city_zh: '深圳', installs: 512 },
+            { country: 'CN', region: 'Shanghai', region_code: 'SH', region_zh: '上海', city: 'Shanghai', city_zh: '上海', installs: 468 },
+            { country: 'CN', region: 'Beijing', region_code: 'BJ', region_zh: '北京', city: 'Beijing', city_zh: '北京', installs: 432 },
+            { country: 'CN', region: 'Zhejiang', region_code: 'ZJ', region_zh: '浙江', city: 'Hangzhou', city_zh: '杭州', installs: 348 },
+            { country: 'CN', region: 'Guangdong', region_code: 'GD', region_zh: '广东', city: 'Guangzhou', city_zh: '广州', installs: 294 },
+            { country: 'CN', region: 'Sichuan', region_code: 'SC', region_zh: '四川', city: 'Chengdu', city_zh: '成都', installs: 246 },
+            { country: 'CN', region: 'Jiangsu', region_code: 'JS', region_zh: '江苏', city: 'Nanjing', city_zh: '南京', installs: 184 },
+            { country: 'HK', region: 'Hong Kong', region_code: 'HK', region_zh: '香港', city: 'Hong Kong', city_zh: '香港', installs: 218 },
+            { country: 'SG', region: 'Singapore', region_code: 'SG', region_zh: '新加坡', city: 'Singapore', city_zh: '新加坡', installs: 176 },
+            { country: 'JP', region: 'Tokyo', region_code: '13', region_zh: 'Tokyo', city: 'Tokyo', city_zh: '东京', installs: 158 },
+            { country: 'CN', region: 'Hubei', region_code: 'HB', region_zh: '湖北', city: 'Wuhan', city_zh: '武汉', installs: 142 },
+            { country: 'US', region: 'California', region_code: 'CA', region_zh: 'California', city: 'San Jose', city_zh: '圣何塞', installs: 134 },
+            { country: 'CN', region: 'Shaanxi', region_code: 'SN', region_zh: '陕西', city: "Xi'an", city_zh: '西安', installs: 112 },
+            { country: 'TW', region: 'Taiwan', region_code: 'TW', region_zh: '台湾', city: 'Taipei', city_zh: '台北', installs: 98 },
+            { country: 'US', region: 'New York', region_code: 'NY', region_zh: 'New York', city: 'New York', city_zh: '纽约', installs: 84 },
+            { country: 'DE', region: 'Hesse', region_code: 'HE', region_zh: 'Hesse', city: 'Frankfurt', city_zh: '法兰克福', installs: 72 },
+            { country: 'KR', region: 'Seoul', region_code: '11', region_zh: 'Seoul', city: 'Seoul', city_zh: '首尔', installs: 64 },
+            { country: 'GB', region: 'England', region_code: 'ENG', region_zh: 'England', city: 'London', city_zh: '伦敦', installs: 56 },
+            { country: 'AU', region: 'New South Wales', region_code: 'NSW', region_zh: 'NSW', city: 'Sydney', city_zh: '悉尼', installs: 44 }
+          ],
+          as_org_dist: {
+            'Chinanet': 1142,
+            'China Unicom': 684,
+            'China Mobile': 538,
+            'Cloudflare, Inc.': 312,
+            'Alibaba US Technology': 264,
+            'Tencent Building': 228,
+            'Amazon.com, Inc.': 176,
+            'PCCW Global': 124,
+            'DigitalOcean, LLC': 96
+          },
+          daily_trend: trend,
+          updated_at: new Date().toISOString()
+        };
+      }
+
+      /* =========================================================================
+         2. Real City & Country Coordinate Lookup (for Geo Beacon Map)
+         ========================================================================= */
+      var CITY_COORDS = {
+        'shenzhen': [114.0579, 22.5431], '深圳': [114.0579, 22.5431],
+        'shanghai': [121.4737, 31.2304], '上海': [121.4737, 31.2304],
+        'beijing': [116.4074, 39.9042], '北京': [116.4074, 39.9042],
+        'hangzhou': [120.1551, 30.2741], '杭州': [120.1551, 30.2741],
+        'guangzhou': [113.2644, 23.1291], '广州': [113.2644, 23.1291],
+        'chengdu': [104.0668, 30.5728], '成都': [104.0668, 30.5728],
+        'nanjing': [118.7969, 32.0603], '南京': [118.7969, 32.0603],
+        'suzhou': [120.5853, 31.2989], '苏州': [120.5853, 31.2989],
+        'wuhan': [114.3055, 30.5928], '武汉': [114.3055, 30.5928],
+        'chongqing': [106.5516, 29.5630], '重庆': [106.5516, 29.5630],
+        'tianjin': [117.2009, 39.0842], '天津': [117.2009, 39.0842],
+        "xi'an": [108.9398, 34.3416], 'xian': [108.9398, 34.3416], '西安': [108.9398, 34.3416],
+        'changsha': [112.9388, 28.2282], '长沙': [112.9388, 28.2282],
+        'zhengzhou': [113.6253, 34.7466], '郑州': [113.6253, 34.7466],
+        'qingdao': [120.3826, 36.0671], '青岛': [120.3826, 36.0671],
+        'xiamen': [118.0894, 24.4798], '厦门': [118.0894, 24.4798],
+        'hefei': [117.2272, 31.8206], '合肥': [117.2272, 31.8206],
+        'fuzhou': [119.2965, 26.0745], '福州': [119.2965, 26.0745],
+        'dalian': [121.6147, 38.9140], '大连': [121.6147, 38.9140],
+        'shenyang': [123.4315, 41.8057], '沈阳': [123.4315, 41.8057],
+        'harbin': [126.5349, 45.8038], '哈尔滨': [126.5349, 45.8038],
+        'kunming': [102.8329, 24.8801], '昆明': [102.8329, 24.8801],
+        'hong kong': [114.1694, 22.3193], '香港': [114.1694, 22.3193],
+        'macau': [113.5439, 22.1987], '澳门': [113.5439, 22.1987],
+        'taipei': [121.5654, 25.0330], '台北': [121.5654, 25.0330],
+        'singapore': [103.8198, 1.3521], '新加坡': [103.8198, 1.3521],
+        'tokyo': [139.6917, 35.6895], '东京': [139.6917, 35.6895],
+        'osaka': [135.5023, 34.6937], '大阪': [135.5023, 34.6937],
+        'seoul': [126.9780, 37.5665], '首尔': [126.9780, 37.5665],
+        'san jose': [-121.8863, 37.3382], 'los angeles': [-118.2437, 34.0522],
+        'san francisco': [-122.4194, 37.7749], 'seattle': [-122.3321, 47.6062],
+        'new york': [-74.0060, 40.7128], 'dallas': [-96.7970, 32.7767],
+        'chicago': [-87.6298, 41.8781], 'ashburn': [-77.4875, 39.0438],
+        'frankfurt': [8.6821, 50.1109], 'london': [-0.1276, 51.5072],
+        'amsterdam': [4.9041, 52.3676], 'paris': [2.3522, 48.8566],
+        'sydney': [151.2093, -33.8688], 'melbourne': [144.9631, -37.8136],
+        'toronto': [-79.3832, 43.6532], 'vancouver': [-123.1207, 49.2827],
+        'bangalore': [77.5946, 12.9716], 'mumbai': [72.8777, 19.0760],
+        'dubai': [55.2708, 25.2048], 'sao paulo': [-46.6333, -23.5505]
+      };
+
+      var COUNTRY_FALLBACK = {
+        CN: [108.9, 34.3], HK: [114.17, 22.32], MO: [113.54, 22.20], TW: [121.56, 25.03],
+        SG: [103.82, 1.35], JP: [139.69, 35.69], KR: [126.98, 37.57], US: [-98.58, 39.83],
+        DE: [10.45, 51.16], GB: [-1.17, 52.35], FR: [2.21, 46.23], NL: [5.29, 52.13],
+        AU: [133.78, -25.27], CA: [-106.35, 56.13], IN: [78.96, 20.59], RU: [37.62, 55.75],
+        BR: [-47.93, -15.79], MY: [101.98, 4.21], TH: [100.50, 13.76], VN: [105.85, 21.03]
+      };
+
+      function getCoords(row) {
+        if (row.city) {
+          var k1 = String(row.city).toLowerCase();
+          if (CITY_COORDS[k1]) return CITY_COORDS[k1];
+        }
+        if (row.city_zh && CITY_COORDS[row.city_zh]) return CITY_COORDS[row.city_zh];
+        if (row.region) {
+          var k2 = String(row.region).toLowerCase();
+          if (CITY_COORDS[k2]) return CITY_COORDS[k2];
+        }
+        if (row.country && COUNTRY_FALLBACK[row.country]) return COUNTRY_FALLBACK[row.country];
+        return null;
+      }
+
+      /* =========================================================================
+         3. App State
+         ========================================================================= */
+      var state = {
+        mode: 'demo', // 'demo' | 'live' | 'snapshot'
+        apiUrl: '',
+        data: buildDemoData(),
+        mapView: 'apac',
+        trendMode: 'dau',
+        distTab: 'version',
+        geoTab: 'city',
+        worldGeo: null,
+        chartInstance: null,
+        refreshTimer: null
+      };
+
+      try {
+        var savedUrl = localStorage.getItem('rh-telemetry-api-url');
+        if (savedUrl) state.apiUrl = savedUrl;
+        var savedTheme = localStorage.getItem('rh-plaza-theme');
+        if (savedTheme === 'light') document.documentElement.classList.remove('dark');
+      } catch (e) {}
+
+      /* =========================================================================
+         4. Formatting & Animation Helpers
+         ========================================================================= */
+      function fmtNum(n) {
+        if (typeof n !== 'number' || !Number.isFinite(n)) return '0';
+        return Math.round(n).toLocaleString('zh-CN');
+      }
+
+      function animateCount(el, target) {
+        if (!el) return;
+        var startVal = Number(el.dataset.val || 0);
+        var endVal = Number(target || 0);
+        el.dataset.val = String(endVal);
+        if (!Number.isFinite(endVal)) { el.textContent = '0'; return; }
+        var startTime = performance.now();
+        var duration = 680;
+        function step(now) {
+          var t = Math.min(1, (now - startTime) / duration);
+          var eased = 1 - Math.pow(1 - t, 3);
+          el.textContent = fmtNum(startVal + (endVal - startVal) * eased);
+          if (t < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      function showToast(msg) {
+        var el = document.getElementById('toast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        window.clearTimeout(el._timer);
+        el._timer = window.setTimeout(function () { el.classList.remove('show'); }, 2600);
+      }
+
+      function escHtml(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      /* =========================================================================
+         5. Render Functions
+         ========================================================================= */
+      function renderStatus() {
+        var pill = document.getElementById('statusPill');
+        var text = document.getElementById('statusText');
+        var footer = document.getElementById('endpointFooter');
+        if (state.mode === 'live') {
+          pill.classList.remove('demo');
+          text.textContent = 'LIVE · 实时连接';
+          footer.textContent = 'Endpoint: ' + (state.apiUrl || '/v1/public/stats') + ' (Public · No Auth)';
+        } else if (state.mode === 'snapshot') {
+          pill.classList.add('demo');
+          text.textContent = 'JSON 快照模式';
+          footer.textContent = 'Data Source: 手动导入 JSON 快照';
+        } else {
+          pill.classList.add('demo');
+          text.textContent = '演示模式';
+          footer.textContent = 'Endpoint: /v1/public/stats (部署后自动直连 · 当前展示演示数据)';
+        }
+
+        var updated = document.getElementById('updatedAtLabel');
+        var d = state.data.updated_at ? new Date(state.data.updated_at) : new Date();
+        updated.textContent = d.toTimeString().slice(0, 8);
+      }
+
+      function renderKpis() {
+        var d = state.data;
+        var total = Number(d.total_installs || 0);
+        var dau = Number(d.dau || 0);
+        var wau = Number(d.wau || 0);
+        var mau = Number(d.mau || 0);
+        var siteTotal = Number(d.site_total_sum || 0);
+        var siteErr = Number(d.site_err_sum || 0);
+        var siteOk = typeof d.site_ok_sum === 'number' ? d.site_ok_sum : Math.max(0, siteTotal - siteErr);
+
+        animateCount(document.getElementById('kpiTotalInstalls'), total);
+        var mauPct = total > 0 ? Math.round((mau / total) * 100) : 0;
+        document.getElementById('kpiMauRatio').textContent = 'MAU ' + mauPct + '%';
+
+        var countries = new Set((d.geo_dist || []).map(function (g) { return g.country; }).filter(Boolean));
+        document.getElementById('kpiGeoCount').textContent = '覆盖 ' + countries.size + ' 个国家/地区';
+
+        animateCount(document.getElementById('kpiDau'), dau);
+        document.getElementById('kpiWau').textContent = fmtNum(wau);
+        document.getElementById('kpiMau').textContent = fmtNum(mau);
+        var stickiness = mau > 0 ? ((dau / mau) * 100).toFixed(1) : '0.0';
+        document.getElementById('kpiStickiness').textContent = 'DAU/MAU ' + stickiness + '%';
+
+        animateCount(document.getElementById('kpiSitesTotal'), siteTotal);
+        var healthRate = siteTotal > 0 ? ((siteOk / siteTotal) * 100).toFixed(1) : '100.0';
+        document.getElementById('kpiHealthBadge').textContent = '健康 ' + healthRate + '%';
+        var avgSites = total > 0 ? (siteTotal / total).toFixed(1) : '0.0';
+        document.getElementById('kpiAvgSites').textContent = '人均管理 ' + avgSites + ' 个中转站';
+        document.getElementById('kpiSiteErr').textContent = '异常 ' + fmtNum(siteErr);
+
+        // 4th KPI: total_beats if provided, otherwise latest version adoption
+        var versions = Object.entries(d.version_dist || {}).sort(function (a, b) { return b[1] - a[1]; });
+        var topVer = versions[0] ? versions[0][0] : '--';
+        document.getElementById('kpiTopVersion').textContent = '主流 v' + topVer;
+
+        var osEntries = Object.entries(d.os_dist || {}).sort(function (a, b) { return b[1] - a[1]; });
+        var osNames = { windows: 'Windows', darwin: 'macOS', linux: 'Linux' };
+        var topOsText = osEntries[0] ? ((osNames[osEntries[0][0]] || osEntries[0][0]) + ' ' + (total > 0 ? Math.round(osEntries[0][1] / total * 100) : 0) + '%') : '--';
+        document.getElementById('kpiTopOs').textContent = topOsText;
+
+        if (typeof d.total_beats === 'number' && d.total_beats > 0) {
+          document.getElementById('kpiFourthLabel').textContent = '累计遥测心跳';
+          animateCount(document.getElementById('kpiFourthValue'), d.total_beats);
+          document.getElementById('kpiFourthSub').textContent = '边缘节点实时汇聚';
+        } else {
+          document.getElementById('kpiFourthLabel').textContent = '主流版本覆盖';
+          animateCount(document.getElementById('kpiFourthValue'), versions[0] ? versions[0][1] : 0);
+          var verPct = (total > 0 && versions[0]) ? Math.round((versions[0][1] / total) * 100) : 0;
+          document.getElementById('kpiFourthSub').textContent = 'v' + topVer + ' 占总装机 ' + verPct + '%';
+        }
+      }
+
+      function renderAdapters() {
+        var map = state.data.adapters_sum || {};
+        var meta = [
+          { key: 'new-api', label: 'new-api', color: '#60a5fa' },
+          { key: 'sub2api', label: 'sub2api', color: '#34d399' },
+          { key: 'one-api', label: 'one-api', color: '#a78bfa' },
+          { key: 'unknown', label: '其他 / 自定义', color: '#71717a' }
+        ];
+        var sum = meta.reduce(function (acc, m) { return acc + Number(map[m.key] || 0); }, 0);
+        document.getElementById('adapterTotalLabel').textContent = fmtNum(sum) + ' 站点';
+
+        var barHtml = '';
+        var gridHtml = '';
+        meta.forEach(function (m) {
+          var v = Number(map[m.key] || 0);
+          var pct = sum > 0 ? (v / sum) * 100 : 0;
+          if (pct > 0) {
+            barHtml += '<div class="adapter-seg" style="width:' + pct.toFixed(2) + '%;background:' + m.color + ';" title="' + m.label + ': ' + fmtNum(v) + '"></div>';
+          }
+          gridHtml +=
+            '<div class="adapter-item">' +
+              '<div class="adapter-left">' +
+                '<span class="adapter-swatch" style="background:' + m.color + '"></span>' +
+                '<span class="adapter-name">' + escHtml(m.label) + '</span>' +
+              '</div>' +
+              '<div class="adapter-val">' +
+                fmtNum(v) +
+                '<span class="adapter-pct">' + pct.toFixed(1) + '%</span>' +
+              '</div>' +
+            '</div>';
+        });
+        document.getElementById('adapterStackedBar').innerHTML = barHtml || '<div class="adapter-seg" style="width:100%;background:var(--panel-3)"></div>';
+        document.getElementById('adapterGrid').innerHTML = gridHtml;
+      }
+
+      function renderFeatures() {
+        var rates = state.data.features_rate || {};
+        var items = [
+          { key: 'auto_checkin', name: '自动签到', desc: '定时任务无人值守', color: '#60a5fa' },
+          { key: 'notification', name: '消息通知', desc: '异常与余额预警', color: '#34d399' },
+          { key: 'cfsolve', name: 'CF 过盾', desc: 'Cloudflare 自动穿透', color: '#a78bfa' },
+          { key: 'proxy', name: '代理网络', desc: '自定义出口代理', color: '#fbbf24' }
+        ];
+        var circ = 2 * Math.PI * 21;
+        var html = items.map(function (it) {
+          var r = Math.max(0, Math.min(1, Number(rates[it.key] || 0)));
+          var pct = Math.round(r * 100);
+          var offset = circ * (1 - r);
+          return (
+            '<div class="feature-tile">' +
+              '<div class="ring-wrap">' +
+                '<svg viewBox="0 0 54 54">' +
+                  '<circle class="ring-bg" cx="27" cy="27" r="21"></circle>' +
+                  '<circle class="ring-fg" cx="27" cy="27" r="21" stroke="' + it.color + '" stroke-dasharray="' + circ.toFixed(2) + '" stroke-dashoffset="' + offset.toFixed(2) + '"></circle>' +
+                '</svg>' +
+                '<div class="ring-num">' + pct + '%</div>' +
+              '</div>' +
+              '<div class="feature-meta">' +
+                '<div class="feature-name">' + it.name + '</div>' +
+                '<div class="feature-desc">' + it.desc + '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+        document.getElementById('featureGrid').innerHTML = html;
+      }
+
+      function renderDistList() {
+        var d = state.data;
+        var listEl = document.getElementById('distList');
+        var titleEl = document.getElementById('distTitle');
+        var subEl = document.getElementById('distSub');
+        var rows = [];
+        var barClass = '';
+
+        if (state.distTab === 'version') {
+          titleEl.textContent = '客户端版本分布';
+          subEl.textContent = '各版本装机规模与升级渗透率';
+          rows = Object.entries(d.version_dist || {})
+            .sort(function (a, b) { return b[1] - a[1]; })
+            .slice(0, 8)
+            .map(function (kv) { return { name: 'v' + kv[0], tag: '', val: Number(kv[1] || 0) }; });
+        } else if (state.distTab === 'os') {
+          titleEl.textContent = '操作系统与架构';
+          subEl.textContent = '桌面端与服务端部署分布';
+          var osLabels = { windows: 'Windows', darwin: 'macOS (Darwin)', linux: 'Linux' };
+          rows = Object.entries(d.os_dist || {})
+            .sort(function (a, b) { return b[1] - a[1]; })
+            .map(function (kv) { return { name: osLabels[kv[0]] || kv[0], tag: 'OS', val: Number(kv[1] || 0) }; });
+          if (d.arch_dist) {
+            Object.entries(d.arch_dist).sort(function (a, b) { return b[1] - a[1]; }).forEach(function (kv) {
+              rows.push({ name: kv[0].toUpperCase(), tag: 'ARCH', val: Number(kv[1] || 0) });
+            });
+          }
+        } else {
+          titleEl.textContent = '运行留存与同步健康';
+          subEl.textContent = '实例持续运行时长分段统计';
+          barClass = ' ok';
+          var uptimeMap = d.uptime_dist;
+          if (uptimeMap && Object.keys(uptimeMap).length) {
+            var order = ['>30', '8-30', '1-7', '<1'];
+            var labels = { '>30': '深度留存 (>30天)', '8-30': '稳定使用 (8-30天)', '1-7': '新近安装 (1-7天)', '<1': '当日新增 (<1天)' };
+            order.forEach(function (k) {
+              if (uptimeMap[k] != null) rows.push({ name: labels[k] || k, tag: 'UPTIME', val: Number(uptimeMap[k]) });
+            });
+          } else {
+            listEl.innerHTML = '<div style="padding:28px 0;text-align:center;color:var(--muted-2);font-size:12.5px;">后端接入 <code>uptime_dist</code> 字段后自动展示留存分段</div>';
+            return;
+          }
+        }
+
+        var maxVal = rows.reduce(function (m, r) { return Math.max(m, r.val); }, 1);
+        var total = Number(d.total_installs || 0) || rows.reduce(function (s, r) { return s + r.val; }, 1);
+
+        listEl.innerHTML = rows.map(function (r, idx) {
+          var w = Math.max(3, (r.val / maxVal) * 100);
+          var pct = total > 0 ? ((r.val / total) * 100).toFixed(1) + '%' : '';
+          return (
+            '<div class="rank-row">' +
+              '<div class="rank-idx' + (idx < 3 ? ' top' : '') + '">' + String(idx + 1).padStart(2, '0') + '</div>' +
+              '<div class="rank-main">' +
+                '<div class="rank-label">' +
+                  '<span class="rank-name">' + escHtml(r.name) + '</span>' +
+                  '<span class="rank-tag">' + (r.tag ? escHtml(r.tag) + ' · ' : '') + pct + '</span>' +
+                '</div>' +
+                '<div class="rank-bar' + barClass + '"><i style="width:' + w.toFixed(1) + '%"></i></div>' +
+              '</div>' +
+              '<div class="rank-val">' + fmtNum(r.val) + '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderGeoRank() {
+        var d = state.data;
+        var listEl = document.getElementById('geoRankList');
+        var titleEl = document.getElementById('geoListTitle');
+        var subEl = document.getElementById('geoListSub');
+        var rows = [];
+
+        if (state.geoTab === 'city') {
+          titleEl.textContent = '活跃地域 TOP 榜';
+          subEl.textContent = '按城市与省区统计安装分布';
+          rows = (d.geo_dist || []).slice(0, 10).map(function (g) {
+            var cityName = g.city_zh || g.city || g.region_zh || g.region || g.country || '未知';
+            var regionTag = [g.country, g.region_zh || g.region].filter(Boolean).join(' · ');
+            return { name: cityName, tag: regionTag, val: Number(g.installs || 0) };
+          });
+        } else {
+          titleEl.textContent = '网络运营商 TOP 榜';
+          subEl.textContent = '按 Cloudflare ASN 所属网络汇聚';
+          rows = Object.entries(d.as_org_dist || {})
+            .sort(function (a, b) { return b[1] - a[1]; })
+            .slice(0, 10)
+            .map(function (kv) { return { name: kv[0], tag: 'ASN', val: Number(kv[1] || 0) }; });
+        }
+
+        var maxVal = rows.reduce(function (m, r) { return Math.max(m, r.val); }, 1);
+        listEl.innerHTML = rows.map(function (r, idx) {
+          var w = Math.max(3, (r.val / maxVal) * 100);
+          return (
+            '<div class="rank-row">' +
+              '<div class="rank-idx' + (idx < 3 ? ' top' : '') + '">' + String(idx + 1).padStart(2, '0') + '</div>' +
+              '<div class="rank-main">' +
+                '<div class="rank-label">' +
+                  '<span class="rank-name">' + escHtml(r.name) + '</span>' +
+                  '<span class="rank-tag">' + escHtml(r.tag) + '</span>' +
+                '</div>' +
+                '<div class="rank-bar"><i style="width:' + w.toFixed(1) + '%"></i></div>' +
+              '</div>' +
+              '<div class="rank-val">' + fmtNum(r.val) + '</div>' +
+            '</div>'
+          );
+        }).join('') || '<div style="padding:28px 0;text-align:center;color:var(--muted-2);font-size:12.5px;">暂无地域数据</div>';
+      }
+
+      /* =========================================================================
+         6. Chart.js — 30-Day Active & Growth Trend
+         ========================================================================= */
+      function renderTrendChart() {
+        var canvas = document.getElementById('trendChart');
+        if (!canvas || typeof Chart === 'undefined') return;
+        var ctx = canvas.getContext('2d');
+        var trend = state.data.daily_trend;
+        var sub = document.getElementById('trendSubtitle');
+
+        if (!Array.isArray(trend) || trend.length === 0) {
+          // Graceful fallback using DAU / WAU / MAU snapshot when daily_trend is not yet exposed by backend
+          sub.textContent = '当前展示活跃周期对比（后端接入 daily_trend 后自动切换为 30 日曲线）';
+          trend = [
+            { day: 'DAU (1日)', dau: state.data.dau || 0, new_installs: state.data.dau || 0 },
+            { day: 'WAU (7日)', dau: state.data.wau || 0, new_installs: state.data.wau || 0 },
+            { day: 'MAU (30日)', dau: state.data.mau || 0, new_installs: state.data.mau || 0 },
+            { day: '总装机', dau: state.data.total_installs || 0, new_installs: state.data.total_installs || 0 }
+          ];
+        } else {
+          sub.textContent = state.trendMode === 'dau'
+            ? '近 30 日独立活跃实例 (DAU) 趋势'
+            : '近 30 日每日新增装机实例趋势';
+        }
+
+        var isDark = document.documentElement.classList.contains('dark');
+        var isNew = state.trendMode === 'new';
+        var strokeColor = isNew ? (isDark ? '#34d399' : '#059669') : (isDark ? '#60a5fa' : '#2563eb');
+        var grad = ctx.createLinearGradient(0, 0, 0, 210);
+        grad.addColorStop(0, isNew ? 'rgba(52, 211, 153, 0.28)' : 'rgba(96, 165, 250, 0.30)');
+        grad.addColorStop(1, 'rgba(96, 165, 250, 0.0)');
+
+        var labels = trend.map(function (t) { return t.day.length === 10 ? t.day.slice(5) : t.day; });
+        var values = trend.map(function (t) { return isNew ? Number(t.new_installs || 0) : Number(t.dau || 0); });
+
+        if (state.chartInstance) {
+          state.chartInstance.destroy();
+        }
+
+        state.chartInstance = new Chart(ctx, {
+          type: trend.length <= 4 ? 'bar' : 'line',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: isNew ? '新增装机' : '活跃实例',
+              data: values,
+              borderColor: strokeColor,
+              backgroundColor: trend.length <= 4 ? strokeColor : grad,
+              borderWidth: 2,
+              fill: trend.length > 4,
+              tension: 0.38,
+              pointRadius: 0,
+              pointHoverRadius: 5,
+              pointHoverBackgroundColor: strokeColor,
+              borderRadius: trend.length <= 4 ? 8 : 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: isDark ? '#18181b' : '#ffffff',
+                titleColor: isDark ? '#f4f4f5' : '#18181b',
+                bodyColor: strokeColor,
+                borderColor: isDark ? '#3f3f46' : '#e4e4e7',
+                borderWidth: 1,
+                padding: 10,
+                displayColors: false,
+                titleFont: { family: 'JetBrains Mono', size: 11 },
+                bodyFont: { family: 'JetBrains Mono', size: 13, weight: 'bold' }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                border: { display: false },
+                ticks: {
+                  color: isDark ? '#71717a' : '#71717a',
+                  font: { family: 'JetBrains Mono', size: 10.5 },
+                  maxTicksLimit: 7
+                }
+              },
+              y: {
+                beginAtZero: true,
+                border: { display: false },
+                grid: { color: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(24,24,27,0.06)' },
+                ticks: {
+                  color: isDark ? '#71717a' : '#71717a',
+                  font: { family: 'JetBrains Mono', size: 10.5 },
+                  maxTicksLimit: 5
+                }
+              }
+            }
+          }
+        });
+      }
+
+      /* =========================================================================
+         7. D3 + TopoJSON Interactive Geo Beacon Map
+         ========================================================================= */
+      function loadWorldAtlas() {
+        return fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json')
+          .then(function (r) { if (!r.ok) throw new Error('atlas'); return r.json(); })
+          .then(function (topo) {
+            state.worldGeo = topojson.feature(topo, topo.objects.countries);
+            renderGeoMap();
+          })
+          .catch(function () {
+            renderGeoMap();
+          });
+      }
+
+      function renderGeoMap() {
+        var stage = document.getElementById('mapStage');
+        var svgEl = document.getElementById('geoMapSvg');
+        if (!stage || !svgEl || typeof d3 === 'undefined') return;
+
+        var width = stage.clientWidth || 720;
+        var height = stage.clientHeight || 380;
+        var svg = d3.select(svgEl);
+        svg.selectAll('*').remove();
+        svg.attr('viewBox', '0 0 ' + width + ' ' + height);
+
+        var projection;
+        if (state.mapView === 'apac') {
+          projection = d3.geoMercator()
+            .center([112, 28])
+            .scale(Math.min(width, height) * 1.25)
+            .translate([width * 0.5, height * 0.54]);
+        } else {
+          projection = d3.geoNaturalEarth1()
+            .scale(Math.min(width / 5.4, height / 2.7))
+            .translate([width * 0.5, height * 0.54]);
+        }
+
+        var path = d3.geoPath(projection);
+        var cs = getComputedStyle(document.documentElement);
+        var landFill = cs.getPropertyValue('--map-land').trim() || '#18181b';
+        var landStroke = cs.getPropertyValue('--map-stroke').trim() || '#2e2e34';
+        var accent = cs.getPropertyValue('--accent').trim() || '#60a5fa';
+        var okColor = cs.getPropertyValue('--ok').trim() || '#34d399';
+
+        // Subtle graticule grid
+        svg.append('path')
+          .datum(d3.geoGraticule10())
+          .attr('d', path)
+          .attr('fill', 'none')
+          .attr('stroke', landStroke)
+          .attr('stroke-opacity', 0.35)
+          .attr('stroke-width', 0.5);
+
+        // Landmass polygons
+        if (state.worldGeo) {
+          svg.append('g')
+            .selectAll('path')
+            .data(state.worldGeo.features)
+            .enter()
+            .append('path')
+            .attr('d', path)
+            .attr('fill', landFill)
+            .attr('stroke', landStroke)
+            .attr('stroke-width', 0.65);
+        }
+
+        // Map geo_dist rows to projected coordinates
+        var geoList = state.data.geo_dist || [];
+        var countries = new Set(geoList.map(function (g) { return g.country; }).filter(Boolean));
+        document.getElementById('mapCountryCount').textContent = String(countries.size);
+
+        var points = [];
+        geoList.forEach(function (g) {
+          var coords = getCoords(g);
+          if (!coords) return;
+          var xy = projection(coords);
+          if (!xy || !Number.isFinite(xy[0]) || !Number.isFinite(xy[1])) return;
+          points.push({
+            x: xy[0],
+            y: xy[1],
+            label: g.city_zh || g.city || g.region_zh || g.region || g.country,
+            region: [g.country, g.region_zh || g.region].filter(Boolean).join(' · '),
+            installs: Number(g.installs || 0)
+          });
+        });
+
+        document.getElementById('mapCityCount').textContent = String(points.length);
+
+        var maxInst = points.reduce(function (m, p) { return Math.max(m, p.installs); }, 1);
+        var totalInst = Number(state.data.total_installs || 0) || 1;
+        var rScale = d3.scaleSqrt().domain([1, maxInst]).range([4, 14]);
+
+        // Subtle hub arcs from top hub to top 6 nodes
+        if (points.length > 1) {
+          var hub = points[0];
+          var arcGroup = svg.append('g');
+          points.slice(1, 8).forEach(function (pt) {
+            var midX = (hub.x + pt.x) / 2;
+            var midY = (hub.y + pt.y) / 2 - Math.min(50, Math.hypot(hub.x - pt.x, hub.y - pt.y) * 0.18);
+            arcGroup.append('path')
+              .attr('d', 'M' + hub.x + ',' + hub.y + ' Q' + midX + ',' + midY + ' ' + pt.x + ',' + pt.y)
+              .attr('fill', 'none')
+              .attr('stroke', accent)
+              .attr('stroke-opacity', 0.28)
+              .attr('stroke-width', 1.1)
+              .attr('stroke-dasharray', '3 4');
+          });
+        }
+
+        // Glow Beacons
+        var tooltip = document.getElementById('mapTooltip');
+        var ttTitle = document.getElementById('ttTitle');
+        var ttSub = document.getElementById('ttSub');
+
+        var nodeGroup = svg.append('g')
+          .selectAll('g')
+          .data(points)
+          .enter()
+          .append('g')
+          .attr('transform', function (p) { return 'translate(' + p.x + ',' + p.y + ')'; })
+          .style('cursor', 'pointer');
+
+        // Animated pulse ring for top 6 hubs
+        nodeGroup.filter(function (p, i) { return i < 6; })
+          .append('circle')
+          .attr('class', 'beacon-ring')
+          .attr('r', 6)
+          .attr('fill', 'none')
+          .attr('stroke', function (p, i) { return i === 0 ? okColor : accent; })
+          .attr('stroke-width', 1.4)
+          .style('animation-delay', function (p, i) { return (i * 0.35) + 's'; });
+
+        // Outer soft halo
+        nodeGroup.append('circle')
+          .attr('r', function (p) { return rScale(p.installs) + 3; })
+          .attr('fill', function (p, i) { return i === 0 ? okColor : accent; })
+          .attr('fill-opacity', 0.22);
+
+        // Core dot
+        nodeGroup.append('circle')
+          .attr('r', function (p) { return Math.max(3.5, rScale(p.installs) * 0.55); })
+          .attr('fill', function (p, i) { return i === 0 ? okColor : accent; })
+          .attr('stroke', '#ffffff')
+          .attr('stroke-opacity', 0.65)
+          .attr('stroke-width', 1);
+
+        // Smart non-overlapping labels for top 5 hubs
+        var LABEL_OFFSETS = {
+          '深圳': { dx: 12, dy: 12, anchor: 'start' },
+          'Shenzhen': { dx: 12, dy: 12, anchor: 'start' },
+          '广州': { dx: -12, dy: -8, anchor: 'end' },
+          'Guangzhou': { dx: -12, dy: -8, anchor: 'end' },
+          '上海': { dx: 12, dy: -6, anchor: 'start' },
+          'Shanghai': { dx: 12, dy: -6, anchor: 'start' },
+          '杭州': { dx: -10, dy: 14, anchor: 'end' },
+          'Hangzhou': { dx: -10, dy: 14, anchor: 'end' },
+          '北京': { dx: 12, dy: 4, anchor: 'start' },
+          'Beijing': { dx: 12, dy: 4, anchor: 'start' }
+        };
+        nodeGroup.filter(function (p, i) { return i < 5; })
+          .append('text')
+          .attr('x', function (p) { return (LABEL_OFFSETS[p.label] || { dx: 10 }).dx; })
+          .attr('y', function (p) { return (LABEL_OFFSETS[p.label] || { dy: 4 }).dy; })
+          .attr('text-anchor', function (p) { return (LABEL_OFFSETS[p.label] || { anchor: 'start' }).anchor; })
+          .attr('font-size', '11px')
+          .attr('font-weight', '600')
+          .attr('fill', cs.getPropertyValue('--text').trim() || '#f4f4f5')
+          .style('pointer-events', 'none')
+          .text(function (p) { return p.label; });
+
+        nodeGroup.on('mouseenter', function (event, p) {
+          var pct = ((p.installs / totalInst) * 100).toFixed(1);
+          ttTitle.textContent = p.label + ' (' + p.region + ')';
+          ttSub.textContent = fmtNum(p.installs) + ' 实例 · 占比 ' + pct + '%';
+          tooltip.style.left = p.x + 'px';
+          tooltip.style.top = p.y + 'px';
+          tooltip.classList.add('show');
+        }).on('mouseleave', function () {
+          tooltip.classList.remove('show');
+        });
+
+        // Bottom overlay top 5 city quick chips
+        var topChips = points.slice(0, 5).map(function (p) {
+          return (
+            '<div class="city-chip" data-city-x="' + p.x.toFixed(1) + '" data-city-y="' + p.y.toFixed(1) + '" data-city-label="' + escHtml(p.label + ' (' + p.region + ')') + '" data-city-sub="' + escHtml(fmtNum(p.installs) + ' 实例 · 占比 ' + ((p.installs / totalInst) * 100).toFixed(1) + '%') + '">' +
+              '<span class="dot"></span>' +
+              '<span>' + escHtml(p.label) + '</span>' +
+              '<span class="cnt">' + fmtNum(p.installs) + '</span>' +
+            '</div>'
+          );
+        }).join('');
+        var chipsEl = document.getElementById('mapTopCities');
+        chipsEl.innerHTML = topChips;
+        chipsEl.querySelectorAll('.city-chip').forEach(function (chip) {
+          chip.addEventListener('mouseenter', function () {
+            ttTitle.textContent = chip.dataset.cityLabel;
+            ttSub.textContent = chip.dataset.citySub;
+            tooltip.style.left = chip.dataset.cityX + 'px';
+            tooltip.style.top = chip.dataset.cityY + 'px';
+            tooltip.classList.add('show');
+          });
+          chip.addEventListener('mouseleave', function () {
+            tooltip.classList.remove('show');
+          });
+        });
+      }
+
+      function renderAll() {
+        renderStatus();
+        renderKpis();
+        renderAdapters();
+        renderFeatures();
+        renderDistList();
+        renderGeoRank();
+        renderTrendChart();
+        renderGeoMap();
+      }
+
+      /* =========================================================================
+         8. Live Public API Fetching (No Auth Token Required)
+         ========================================================================= */
+      function canAutoFetchSameOrigin() {
+        try {
+          return location.protocol === 'https:' && location.hostname && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function fetchLiveStats(url, silent) {
+        if (!url) {
+          if (!silent) showToast('已刷新演示数据');
+          state.data.updated_at = new Date().toISOString();
+          renderAll();
+          return Promise.resolve();
+        }
+        return fetch(url, { method: 'GET', headers: { 'Accept': 'application/json' } })
+          .then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(function (json) {
+            if (!json || typeof json.total_installs !== 'number') {
+              throw new Error('返回数据缺少 total_installs 字段');
+            }
+            state.data = json;
+            if (!state.data.updated_at) state.data.updated_at = new Date().toISOString();
+            state.mode = 'live';
+            renderAll();
+            if (!silent) showToast('已同步最新遥测数据');
+          })
+          .catch(function (err) {
+            if (!silent) showToast('接口连接失败（' + err.message + '），已保持当前视图');
+          });
+      }
+
+      /* =========================================================================
+         9. Event Listeners & Controls
+         ========================================================================= */
+      function bindEvents() {
+        // Map view toggle
+        document.querySelectorAll('[data-map-view]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.querySelectorAll('[data-map-view]').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            state.mapView = btn.dataset.mapView;
+            renderGeoMap();
+          });
+        });
+
+        // Trend toggle
+        document.querySelectorAll('[data-trend]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.querySelectorAll('[data-trend]').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            state.trendMode = btn.dataset.trend;
+            renderTrendChart();
+          });
+        });
+
+        // Dist tab toggle
+        document.querySelectorAll('[data-dist]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.querySelectorAll('[data-dist]').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            state.distTab = btn.dataset.dist;
+            renderDistList();
+          });
+        });
+
+        // Geo / ISP rank tab toggle
+        document.querySelectorAll('[data-geo-tab]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.querySelectorAll('[data-geo-tab]').forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            state.geoTab = btn.dataset.geoTab;
+            renderGeoRank();
+          });
+        });
+
+        // Theme toggle
+        document.getElementById('themeBtn').addEventListener('click', function () {
+          var isDark = document.documentElement.classList.toggle('dark');
+          try { localStorage.setItem('rh-plaza-theme', isDark ? 'dark' : 'light'); } catch (e) {}
+          renderTrendChart();
+          renderGeoMap();
+        });
+
+        // Refresh
+        document.getElementById('refreshBtn').addEventListener('click', function () {
+          var icon = document.getElementById('refreshIcon');
+          icon.classList.remove('spin');
+          void icon.offsetWidth;
+          icon.classList.add('spin');
+          var targetUrl = state.apiUrl || (canAutoFetchSameOrigin() ? '/v1/public/stats' : '');
+          fetchLiveStats(targetUrl, false);
+        });
+
+        // Fullscreen
+        document.getElementById('fullscreenBtn').addEventListener('click', function () {
+          try {
+            if (!document.fullscreenElement) {
+              document.documentElement.requestFullscreen().catch(function () {
+                showToast('当前环境不支持自动全屏，可按 F11 进入大屏模式');
+              });
+            } else {
+              document.exitFullscreen();
+            }
+          } catch (e) {
+            showToast('请按 F11 切换全屏大屏模式');
+          }
+        });
+
+        // Data Source Modal
+        var modal = document.getElementById('sourceModal');
+        document.getElementById('sourceBtn').addEventListener('click', function () {
+          document.getElementById('apiUrlInput').value = state.apiUrl;
+          modal.classList.add('open');
+        });
+        document.getElementById('closeModalBtn').addEventListener('click', function () {
+          modal.classList.remove('open');
+        });
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) modal.classList.remove('open');
+        });
+
+        document.getElementById('saveApiBtn').addEventListener('click', function () {
+          var raw = document.getElementById('apiUrlInput').value.trim();
+          if (raw && !/^https:\/\//i.test(raw)) {
+            showToast('请填写有效的 HTTPS 接口地址');
+            return;
+          }
+          state.apiUrl = raw;
+          try { localStorage.setItem('rh-telemetry-api-url', raw); } catch (e) {}
+          modal.classList.remove('open');
+          var target = raw || (canAutoFetchSameOrigin() ? '/v1/public/stats' : '');
+          fetchLiveStats(target, false);
+        });
+
+        document.getElementById('applyJsonBtn').addEventListener('click', function () {
+          var raw = document.getElementById('jsonImportInput').value.trim();
+          if (!raw) { showToast('请先粘贴 JSON 数据'); return; }
+          try {
+            var parsed = JSON.parse(raw);
+            if (typeof parsed.total_installs !== 'number') {
+              showToast('JSON 缺少 total_installs 字段');
+              return;
+            }
+            state.data = parsed;
+            state.mode = 'snapshot';
+            modal.classList.remove('open');
+            renderAll();
+            showToast('已加载 JSON 快照数据');
+          } catch (e) {
+            showToast('JSON 解析失败，请检查格式');
+          }
+        });
+
+        document.getElementById('useDemoBtn').addEventListener('click', function () {
+          state.apiUrl = '';
+          try { localStorage.removeItem('rh-telemetry-api-url'); } catch (e) {}
+          state.data = buildDemoData();
+          state.mode = 'demo';
+          modal.classList.remove('open');
+          renderAll();
+          showToast('已恢复演示数据');
+        });
+
+        // Responsive resize
+        var resizeTimer;
+        window.addEventListener('resize', function () {
+          window.clearTimeout(resizeTimer);
+          resizeTimer = window.setTimeout(function () { renderGeoMap(); }, 160);
+        });
+      }
+
+      /* =========================================================================
+         10. Live Clock & Init
+         ========================================================================= */
+      function tickClock() {
+        var el = document.getElementById('liveClock');
+        if (el) el.textContent = new Date().toTimeString().slice(0, 8);
+      }
+
+      bindEvents();
+      tickClock();
+      window.setInterval(tickClock, 1000);
+      renderAll();
+      loadWorldAtlas();
+
+      // Auto-connect in production deployment (same-origin /v1/public/stats or saved HTTPS URL)
+      var initialUrl = state.apiUrl || (canAutoFetchSameOrigin() ? '/v1/public/stats' : '');
+      if (initialUrl) {
+        fetchLiveStats(initialUrl, true);
+      }
+
+      // Auto-refresh every 60 seconds when connected to live endpoint
+      state.refreshTimer = window.setInterval(function () {
+        if (state.mode === 'live') {
+          var target = state.apiUrl || (canAutoFetchSameOrigin() ? '/v1/public/stats' : '');
+          if (target) fetchLiveStats(target, true);
+        }
+      }, 60000);
+    })();
+  </script>
+</body>
+</html>
