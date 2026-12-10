@@ -18,3 +18,8 @@ simple = { limit = 30, period = 60 }
 # Disable Workers observability/request logs; never log request bodies or IPs.
 [observability]
 enabled = false
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true

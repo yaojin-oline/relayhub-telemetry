@@ -1,4 +1,6 @@
+import {adapters, features, geoOf, validBeat} from './validate';
 import {zhCity, zhRegion} from './geo-zh';
+import dashboard from '../public/index.html';
 
 export interface Env {
   DB: D1Database;
@@ -6,62 +8,13 @@ export interface Env {
   BEAT_LIMITER: { limit(options: {key: string}): Promise<{success: boolean}> };
 }
 
-interface CfGeo {
-  country?: string; region?: string; regionCode?: string; city?: string;
-  asn?: number; asOrganization?: string;
-}
-
-/** Every geo field is derived at the edge from request.cf and never taken from the client. */
-export interface Geo {
-  country: string | null; region: string | null; regionCode: string | null;
-  city: string | null; asn: number | null; asOrg: string | null;
-}
-
-const adapters = ['new-api', 'one-api', 'sub2api', 'unknown'] as const;
-const features = ['notification', 'auto_checkin', 'proxy', 'cfsolve'] as const;
-const keys = ['install_id','first_seen','version','os','arch','site_total','site_ok','site_err','adapters','features','db_bucket','sync_ok_bucket','first_sync_bucket','uptime_days_bucket'];
-const version = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
-const NAME = /^[\p{L}\p{N}\p{Zs}\-,.'()&]+$/u;
-const REGION_CODE = /^[A-Z0-9-]{1,8}$/;
-const UUID4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function object(v: unknown): v is Record<string, unknown> { return v !== null && typeof v === 'object' && !Array.isArray(v); }
-function exact(v: unknown, names: readonly string[]): v is Record<string, unknown> {
-  return object(v) && Object.keys(v).length === names.length && names.every(k => Object.hasOwn(v, k));
-}
-function count(v: unknown): v is number { return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0; }
-function text(v: unknown, re: RegExp, max: number): string | null {
-  return typeof v === 'string' && v.length > 0 && v.length <= max && re.test(v) ? v : null;
-}
-
-export function geoOf(request: Request): Geo {
-  const cf = (request.cf ?? {}) as CfGeo;
-  const asn = cf.asn;
-  return {
-    country: text(cf.country, /^[A-Z]{2}$/, 2),
-    region: text(cf.region, NAME, 64),
-    regionCode: text(cf.regionCode, REGION_CODE, 8),
-    city: text(cf.city, NAME, 64),
-    asn: typeof asn === 'number' && Number.isSafeInteger(asn) && asn > 0 && asn < 4294967296 ? asn : null,
-    asOrg: text(cf.asOrganization, NAME, 96),
-  };
-}
-
-export function validBeat(b: any): b is Record<string, any> {
-  if (!exact(b, keys)) return false;
-  if (typeof b.install_id !== 'string' || !UUID4.test(b.install_id)) return false;
-  if (typeof b.first_seen !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(b.first_seen) || !Number.isFinite(Date.parse(b.first_seen)) || new Date(b.first_seen).toISOString() !== b.first_seen.replace('Z','.000Z')) return false;
-  if (typeof b.version !== 'string' || b.version.length > 64 || !version.test(b.version)) return false;
-  if (!['linux','windows','darwin'].includes(String(b.os)) || !['amd64','arm64'].includes(String(b.arch))) return false;
-  const n: any = b;
-  if (![n.site_total,n.site_ok,n.site_err].every(count) || n.site_ok + n.site_err > n.site_total) return false;
-  if (!exact(n.adapters, adapters) || !Object.values(n.adapters).every(count) || Object.values(n.adapters).reduce((s: number, x: unknown) => s + (x as number), 0) !== n.site_total) return false;
-  if (!exact(n.features, features) || !Object.values(n.features).every(v => typeof v === 'boolean')) return false;
-  return ['<1k','1k-10k','10k-100k','>100k'].includes(String(n.db_bucket)) &&
-    ['<50','50-90','90-100'].includes(String(n.sync_ok_bucket)) &&
-    ['<1m','1m-5m','5m-1h','>1h','never'].includes(String(n.first_sync_bucket)) &&
-    ['<1','1-7','8-30','>30'].includes(String(n.uptime_days_bucket));
-}
+/** Public, read-only aggregates: cacheable at the edge and readable from any origin. */
+const PUBLIC_HEADERS: Record<string, string> = {
+  'Cache-Control': 'public, max-age=60',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
 
 async function readBody(request: Request): Promise<unknown> {
   if (Number(request.headers.get('content-length')) > 4096) throw new Error('body');
@@ -118,28 +71,43 @@ async function config(env: Env): Promise<Response> {
   return Response.json(out, {headers:{'Cache-Control':'max-age=300'}});
 }
 
-async function stats(env: Env): Promise<Response> {
+async function statsPayload(env: Env): Promise<Record<string, unknown>> {
   const day = (offset: number) => new Date(Date.now() - offset*86400000).toISOString().slice(0,10);
+  const since = day(29);
   const result: any = await env.DB.batch([
-    env.DB.prepare('SELECT COUNT(*) total_installs,COALESCE(SUM(site_total),0) site_total_sum,COALESCE(SUM(site_err),0) site_err_sum FROM installs'),
+    env.DB.prepare('SELECT COUNT(*) total_installs,COALESCE(SUM(site_total),0) site_total_sum,COALESCE(SUM(site_ok),0) site_ok_sum,COALESCE(SUM(site_err),0) site_err_sum,COALESCE(SUM(beat_count),0) total_beats FROM installs'),
     ...[0,6,29].map(n => env.DB.prepare('SELECT COUNT(DISTINCT install_id) n FROM daily_active WHERE day >= ? AND day <= ?').bind(day(n),day(0))),
     env.DB.prepare('SELECT version name, COUNT(*) n FROM installs GROUP BY version'),
     env.DB.prepare('SELECT os name, COUNT(*) n FROM installs GROUP BY os'),
+    env.DB.prepare('SELECT arch name, COUNT(*) n FROM installs GROUP BY arch'),
     env.DB.prepare('SELECT j.key name,SUM(j.value) n FROM installs,json_each(installs.adapters_json) j GROUP BY j.key'),
     env.DB.prepare('SELECT j.key name,AVG(CAST(j.value AS REAL)) n FROM installs,json_each(installs.features_json) j GROUP BY j.key'),
+    env.DB.prepare('SELECT uptime_days_bucket name, COUNT(*) n FROM installs WHERE uptime_days_bucket IS NOT NULL GROUP BY uptime_days_bucket'),
     env.DB.prepare('SELECT country,region,region_code,city,COUNT(*) n FROM installs WHERE country IS NOT NULL GROUP BY country,region,region_code,city ORDER BY n DESC LIMIT 200'),
     env.DB.prepare('SELECT as_organization name,COUNT(*) n FROM installs WHERE as_organization IS NOT NULL GROUP BY as_organization ORDER BY n DESC LIMIT 50'),
+    env.DB.prepare('SELECT day, COUNT(DISTINCT install_id) n FROM daily_active WHERE day >= ? GROUP BY day ORDER BY day').bind(since),
+    env.DB.prepare('SELECT substr(first_seen,1,10) day, COUNT(*) n FROM installs WHERE first_seen >= ? GROUP BY day').bind(since),
   ]);
   const dist = (i: number) => Object.fromEntries(result[i].results.map((r: any) => [r.name,r.n]));
-  return Response.json({
+  const trend = new Map<string, {day: string; dau: number; new_installs: number}>();
+  for (const r of result[12].results) trend.set(r.day, {day:r.day, dau:r.n, new_installs:0});
+  for (const r of result[13].results) {
+    const row = trend.get(r.day) ?? {day:r.day, dau:0, new_installs:0};
+    row.new_installs = r.n;
+    trend.set(r.day, row);
+  }
+  return {
     ...result[0].results[0],
     dau:result[1].results[0].n, wau:result[2].results[0].n, mau:result[3].results[0].n,
-    version_dist:dist(4), os_dist:dist(5),
-    adapters_sum:{...Object.fromEntries(adapters.map(k=>[k,0])),...dist(6)},
-    features_rate:{...Object.fromEntries(features.map(k=>[k,0])),...dist(7)},
-    geo_dist:result[8].results.map((r: any) => ({country:r.country,region:r.region,region_code:r.region_code,region_zh:zhRegion(r.country,r.region),city:r.city,city_zh:zhCity(r.city),installs:r.n})),
-    as_org_dist:dist(9),
-  });
+    version_dist:dist(4), os_dist:dist(5), arch_dist:dist(6),
+    adapters_sum:{...Object.fromEntries(adapters.map(k=>[k,0])),...dist(7)},
+    features_rate:{...Object.fromEntries(features.map(k=>[k,0])),...dist(8)},
+    uptime_dist:dist(9),
+    geo_dist:result[10].results.map((r: any) => ({country:r.country,region:r.region,region_code:r.region_code,region_zh:zhRegion(r.country,r.region),city:r.city,city_zh:zhCity(r.city),installs:r.n})),
+    as_org_dist:dist(11),
+    daily_trend:[...trend.values()].sort((a,b) => a.day.localeCompare(b.day)),
+    updated_at:new Date().toISOString(),
+  };
 }
 
 export default {
@@ -148,10 +116,18 @@ export default {
       const path = new URL(request.url).pathname;
       if (path === '/v1/beat' && request.method === 'POST') return await beat(request,env);
       if (path === '/v1/config' && request.method === 'GET') return await config(env);
+      if (path === '/v1/public/stats') {
+        if (request.method === 'OPTIONS') return new Response(null, {status:204, headers:PUBLIC_HEADERS});
+        if (request.method === 'GET') return Response.json(await statsPayload(env), {headers:PUBLIC_HEADERS});
+      }
       if (path === '/v1/stats' && request.method === 'GET') {
         if (!env.ADMIN_KEY || request.headers.get('Authorization') !== `Bearer ${env.ADMIN_KEY}`) return new Response(null,{status:401});
-        return await stats(env);
+        return Response.json(await statsPayload(env));
       }
+      if ((path === '/' || path === '/index.html') && request.method === 'GET') {
+        return new Response(dashboard, {headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'public, max-age=300','Access-Control-Allow-Origin':'*'}});
+      }
+      if (path === '/favicon.ico') return new Response(null, {status:204, headers:PUBLIC_HEADERS});
       return new Response(null,{status:404});
     } catch { return new Response(null,{status:503}); }
   },

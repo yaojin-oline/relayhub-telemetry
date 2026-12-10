@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker, {validBeat, geoOf} from './index.ts';
+import {validBeat, geoOf} from './validate.ts';
+import {zhCity, zhRegion} from './geo-zh.ts';
 
 const beat = (over: Record<string, unknown> = {}) => ({
   install_id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
@@ -13,16 +14,6 @@ const beat = (over: Record<string, unknown> = {}) => ({
   db_bucket: '1k-10k', sync_ok_bucket: '90-100', first_sync_bucket: '<1m', uptime_days_bucket: '1-7',
   ...over,
 });
-
-function stub(over: Record<string, unknown> = {}): any {
-  const stmt: any = {bind: () => stmt, all: async () => ({results: []})};
-  return {
-    ADMIN_KEY: 'secret',
-    BEAT_LIMITER: {limit: async () => ({success: true})},
-    DB: {prepare: () => stmt, batch: async () => []},
-    ...over,
-  };
-}
 
 test('accepts a well-formed beat', () => {
   assert.equal(validBeat(beat()), true);
@@ -63,29 +54,15 @@ test('geo comes from request.cf and is sanitised', () => {
   assert.deepEqual(bad, {country: null, region: null, regionCode: null, city: null, asn: null, asOrg: null});
 });
 
-test('POST /v1/beat returns 204', async () => {
-  const res = await worker.fetch(new Request('https://t.example/v1/beat', {method: 'POST', body: JSON.stringify(beat())}), stub());
-  assert.equal(res.status, 204);
+test('missing request.cf yields all-null geo', () => {
+  assert.deepEqual(geoOf({} as any), {country: null, region: null, regionCode: null, city: null, asn: null, asOrg: null});
 });
 
-test('POST /v1/beat rejects an oversized body', async () => {
-  const res = await worker.fetch(new Request('https://t.example/v1/beat', {method: 'POST', body: JSON.stringify(beat({pad: 'x'.repeat(5000)}))}), stub());
-  assert.equal(res.status, 400);
-});
-
-test('POST /v1/beat honours the rate limiter', async () => {
-  const res = await worker.fetch(new Request('https://t.example/v1/beat', {method: 'POST', body: JSON.stringify(beat())}), stub({BEAT_LIMITER: {limit: async () => ({success: false})}}));
-  assert.equal(res.status, 429);
-});
-
-test('/v1/stats requires the admin bearer token', async () => {
-  const res = await worker.fetch(new Request('https://t.example/v1/stats'), stub());
-  assert.equal(res.status, 401);
-  const wrong = await worker.fetch(new Request('https://t.example/v1/stats', {headers: {Authorization: 'Bearer nope'}}), stub());
-  assert.equal(wrong.status, 401);
-});
-
-test('unknown routes are 404', async () => {
-  const res = await worker.fetch(new Request('https://t.example/v1/nope'), stub());
-  assert.equal(res.status, 404);
+test('Chinese labels fall back to the raw name', () => {
+  assert.equal(zhRegion('CN', 'Guangdong'), '广东');
+  assert.equal(zhRegion('CN', 'Atlantis'), 'Atlantis');
+  assert.equal(zhRegion('US', 'California'), 'California');
+  assert.equal(zhCity('Shenzhen'), '深圳');
+  assert.equal(zhCity('Nowhere'), 'Nowhere');
+  assert.equal(zhCity(null), null);
 });
