@@ -25,9 +25,9 @@ function contentVersion(value: unknown): number {
 }
 
 export const CONFIG = {
-  latest_version: '1.0.0',
+  latest_version: '1.1.0',
   min_version: '1.0.0',
-  update_url: '',
+  update_url: 'https://github.com/yaojin-oline/relayhub/releases/tag/v1.1.0',
   telemetry_interval_hours: 6,
   domain_rules_version: contentVersion(DOMAIN_RULES),
   domain_rules: DOMAIN_RULES,
